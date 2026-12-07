@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D 棉花大亨 - 長鞭採收版</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      background: #87CEEB;
+    }
+
+    /* 頂部資源列 */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: calc(100vw - 340px);
+    }
+    .stat-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      padding: 10px 16px;
+      border-radius: 14px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      min-width: 120px;
+      pointer-events: auto;
+    }
+    .stat-label { font-size: 12px; color: #666; font-weight: bold; }
+    .stat-value { font-size: 22px; font-weight: 800; color: #2c3e50; }
+    .stat-sub { font-size: 12px; color: #27ae60; font-weight: 600; }
+
+    #sell-btn, #sound-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.1s, filter 0.2s;
+    }
+    #sell-btn {
+      background: linear-gradient(135deg, #f39c12, #e67e22);
+      color: white;
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+    }
+    #sell-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    #sell-btn:active:not(:disabled) { transform: scale(0.95); }
+    #sell-btn:disabled { background: #bdc3c7; box-shadow: none; cursor: not-allowed; }
+
+    #sound-btn {
+      background: rgba(255, 255, 255, 0.88);
+      color: #2c3e50;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 右側升級商店 */
+    #shop {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 300px;
+      max-height: calc(100vh - 32px);
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+      overflow-y: auto;
+      z-index: 10;
+    }
+    #shop h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: #2c3e50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #reset-btn {
+      font-size: 11px;
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .upgrade-item {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .upg-info { flex: 1; }
+    .upg-title { font-size: 14px; font-weight: bold; color: #2c3e50; }
+    .upg-lvl {
+      font-size: 11px;
+      background: #dfe6e9;
+      padding: 1px 6px;
+      border-radius: 8px;
+      margin-left: 4px;
+    }
+    .upg-desc { font-size: 12px; color: #636e72; margin-top: 3px; }
+    .buy-btn {
+      background: #2ecc71;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      min-width: 82px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .buy-btn:hover:not(:disabled) { background: #27ae60; }
+    .buy-btn:active:not(:disabled) { transform: scale(0.95); }
+    .buy-btn:disabled { background: #b2bec3; cursor: not-allowed; }
+
+    #hint {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(0, 0, 0, 0.55);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .float-text {
+      position: absolute;
+      font-weight: 800;
+      font-size: 19px;
+      color: #ffffff;
+      text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+      pointer-events: none;
+      z-index: 20;
+      animation: floatUp 0.85s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -55px) scale(1.15); }
+    }
+
+    @media (max-width: 768px) {
+      #hud { max-width: calc(100vw - 32px); }
+      #shop {
+        top: auto; bottom: 0; right: 0; left: 0;
+        width: 100%; max-height: 40vh;
+        border-radius: 18px 18px 0 0;
+      }
+      #hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div class="stat-card">
+      <span class="stat-label">☁️ 庫存棉花</span>
+      <span class="stat-value" id="cotton-val">0</span>
+      <span class="stat-sub" id="cps-val">+0 / 秒</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">🪙 金幣</span>
+      <span class="stat-value" id="coins-val">0</span>
+      <span class="stat-sub" id="price-val">單價: 2 幣</span>
+    </div>
+    <button id="sell-btn">賣出全部棉花 (+0 🪙)</button>
+    <button id="sound-btn">🔊 音效開</button>
+  </div>
+
+  <div id="shop">
+    <h2>
+      <span>🚜 農場升級商店</span>
+      <button id="reset-btn">重置存檔</button>
+    </h2>
+    <div id="upgrade-list"></div>
+  </div>
+
+  <div id="hint">💡 點擊場上的 3D 棉花叢，揮動長鞭抽打採收棉花！</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ================= 1. 遊戲數據與存檔 =================
+    const DEFAULT_STATE = {
+      cotton: 0,
+      coins: 0,
+      upgrades: {
+        whip: 0,     // 起始工具：採收長鞭
+        bushes: 1,   // 棉田株數
+        drones: 0,   // 自動無人機
+        seeds: 0,    // 棉花單價
+        truck: 0,    // 自動販售貨車
+        factory: 0   // 大型紡織工坊
+      }
+    };
+
+    let state = loadState();
+    let soundEnabled = true;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('cotton_3d_whip_save');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            cotton: parsed.cotton || 0,
+            coins: parsed.coins || 0,
+            upgrades: { ...DEFAULT_STATE.upgrades, ...(parsed.upgrades || {}) }
+          };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('cotton_3d_whip_save', JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    const UPGRADE_DEFS = [
+      {
+        id: 'whip',
+        name: '➰ 強化採收長鞭',
+        baseCost: 10,
+        scale: 1.45,
+        desc: () => `每次抽打採收 +${getClickPower()} 棉花 (Lv.5/10 進化外觀)`
+      },
+      {
+        id: 'bushes',
+        name: '🌱 擴建棉田',
+        baseCost: 25,
+        scale: 1.6,
+        desc: () => `增加 3D 棉株 (總產量 x${getBushMultiplier().toFixed(2)})`
+      },
+      {
+        id: 'seeds',
+        name: '✨ 優良棉種',
+        baseCost: 20,
+        scale: 1.55,
+        desc: () => `提升每顆棉花售價 (目前 ${getCottonPrice()} 幣)`
+      },
+      {
+        id: 'drones',
+        name: '🚁 採收無人機',
+        baseCost: 40,
+        scale: 1.5,
+        desc: () => `派出 3D 無人機自動採收 (+${formatNum(2 * getBushMultiplier())}/秒)`
+      },
+      {
+        id: 'truck',
+        name: '🚚 自動貨車',
+        baseCost: 100,
+        scale: 1.8,
+        desc: () => state.upgrades.truck === 0 ? '解鎖自動賣出棉花功能' : `自動賣出 + 售價額外 +${state.upgrades.truck * 15}%`
+      },
+      {
+        id: 'factory',
+        name: '🏭 紡織加工坊',
+        baseCost: 350,
+        scale: 1.65,
+        desc: () => `高階自動化產線 (+${formatNum(18 * getBushMultiplier())}/秒)`
+      }
+    ];
+
+    function getUpgradeCost(def) {
+      const lvl = state.upgrades[def.id];
+      const offset = def.id === 'bushes' ? lvl - 1 : lvl;
+      return Math.floor(def.baseCost * Math.pow(def.scale, offset));
+    }
+
+    function getBushMultiplier() {
+      return 1 + (state.upgrades.bushes - 1) * 0.25;
+    }
+
+    function getClickPower() {
+      return Math.floor((1 + state.upgrades.whip * 1.5) * getBushMultiplier());
+    }
+
+    function getCottonPrice() {
+      const base = 2 + state.upgrades.seeds * 1.5;
+      const truckBonus = 1 + state.upgrades.truck * 0.15;
+      return +(base * truckBonus).toFixed(1);
+    }
+
+    function getCottonPerSec() {
+      const dronePower = state.upgrades.drones * 2;
+      const factoryPower = state.upgrades.factory * 18;
+      return (dronePower + factoryPower) * getBushMultiplier();
+    }
+
+    function formatNum(num) {
+      if (num < 1000) return Math.floor(num).toString();
+      const units = ['K', 'M', 'B', 'T', 'Qa'];
+      const order = Math.floor(Math.log10(num) / 3);
+      const unit = units[Math.min(order - 1, units.length - 1)];
+      return (num / Math.pow(1000, order)).toFixed(2) + unit;
+    }
+
+    // ================= 2. Web Audio 合成揮鞭音效 =================
+    let audioCtx = null;
+    function playWhipCrackSound() {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        // 短促白噪音模擬空氣抽裂聲
+        const bufferSize = audioCtx.sampleRate * 0.09;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(3200, now);
+        filter.frequency.exponentialRampToValueAtTime(700, now + 0.08);
+        filter.Q.value = 1.8;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.085);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+      } catch (e) {}
+    }
+
+    document.getElementById('sound-btn').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊 音效開' : '🔇 靜音';
+    });
+
+    // ================= 3. 3D 場景初始化 =================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 22, 55);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 10.5, 13);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const sunLight = new THREE.DirectionalLight(0xfff5e4, 0.9);
+    sunLight.position.set(10, 18, 12);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    const d = 12;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const soil = new THREE.Mesh(
+      new THREE.BoxGeometry(10.5, 0.2, 10.5),
+      new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 1 })
+    );
+    soil.position.set(0, 0.05, 0);
+    soil.receiveShadow = true;
+    scene.add(soil);
+
+    // ================= 4. 3D 實體鞭子建構與動畫系統 =================
+    const WHIP_SEGMENTS = 18;
+    const whipGroup = new THREE.Group();
+    scene.add(whipGroup);
+
+    // 鞭柄 (握把 + 金屬環)
+    const handleGroup = new THREE.Group();
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x4e2715, roughness: 0.6 });
+    const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.95, 10), handleMat);
+    handleMesh.castShadow = true;
+    handleGroup.add(handleMesh);
+
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.7, roughness: 0.3 });
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), brassMat);
+    pommel.position.y = -0.48;
+    handleGroup.add(pommel);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.12, 10), brassMat);
+    collar.position.y = 0.45;
+    handleGroup.add(collar);
+    whipGroup.add(handleGroup);
+
+    // 鞭身 (多節圓柱串聯，形成流暢物理曲線)
+    const lashMat = new THREE.MeshStandardMaterial({ color: 0x5d321b, roughness: 0.55 });
+    const lashSegments = [];
+    for (let i = 0; i < WHIP_SEGMENTS; i++) {
+      const ratio = i / WHIP_SEGMENTS;
+      const rTop = 0.065 * (1 - ratio * 0.8) + 0.012;
+      const rBot = 0.065 * (1 - (ratio + 1 / WHIP_SEGMENTS) * 0.8) + 0.012;
+      const segGeo = new THREE.CylinderGeometry(rBot, rTop, 1, 8);
+      const seg = new THREE.Mesh(segGeo, lashMat);
+      seg.castShadow = true;
+      whipGroup.add(seg);
+      lashSegments.push(seg);
+    }
+
+    // 鞭梢流蘇 (紅色鞭花)
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0x330000 });
+    const whipTipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), tipMat);
+    whipGroup.add(whipTipMesh);
+
+    // 擊中瞬間的衝擊波光環
+    const crackRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3b0,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const crackRing = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.38, 20), crackRingMat);
+    crackRing.rotation.x = -Math.PI / 2;
+    scene.add(crackRing);
+    let crackRingLife = 0;
+
+    function updateWhipAppearance() {
+      const lvl = state.upgrades.whip;
+      if (lvl >= 10) {
+        lashMat.color.setHex(0xf1c40f); // 黃金長鞭
+        lashMat.emissive.setHex(0x443300);
+        tipMat.color.setHex(0x00ffff);
+        tipMat.emissive.setHex(0x0088aa);
+      } else if (lvl >= 5) {
+        lashMat.color.setHex(0xa93226); // 赤紅強化鞭
+        lashMat.emissive.setHex(0x220000);
+        tipMat.color.setHex(0xffd700);
+        tipMat.emissive.setHex(0x443300);
+      } else {
+        lashMat.color.setHex(0x5d321b); // 經典牛皮鞭
+        lashMat.emissive.setHex(0x000000);
+        tipMat.color.setHex(0xe74c3c);
+        tipMat.emissive.setHex(0x330000);
+      }
+    }
+
+    // 鞭子動畫狀態
+    const whipPoints = Array.from({ length: WHIP_SEGMENTS + 1 }, () => new THREE.Vector3());
+    const UP_VEC = new THREE.Vector3(0, 1, 0);
+    const tmpDir = new THREE.Vector3();
+    const tmpMid = new THREE.Vector3();
+    const idleHandlePos = new THREE.Vector3(3.4, 1.8, 5.4);
+    const currentHandlePos = idleHandlePos.clone();
+    const targetHandlePos = new THREE.Vector3();
+    const aimWorldPos = new THREE.Vector3(0, 0.9, 0);
+
+    const whipAnim = {
+      active: false,
+      progress: 0,
+      duration: 0.28,
+      hasHit: false,
+      targetBush: null,
+      targetPos: new THREE.Vector3()
+    };
+
+    function triggerWhipStrike(bush) {
+      // 如果前一次揮鞭還沒打到就連點，立刻結算前一次，確保連點不吃鍵
+      if (whipAnim.active && !whipAnim.hasHit && whipAnim.targetBush) {
+        executeBushHit(whipAnim.targetBush);
+      }
+      whipAnim.active = true;
+      whipAnim.progress = 0;
+      whipAnim.hasHit = false;
+      whipAnim.targetBush = bush;
+      whipAnim.targetPos.set(bush.position.x, bush.position.y + 0.9, bush.position.z);
+    }
+
+    function executeBushHit(bush) {
+      playWhipCrackSound();
+      harvestBush(bush, true);
+
+      // 衝擊波光環特效
+      crackRing.position.set(bush.position.x, 1.05, bush.position.z);
+      crackRing.scale.setScalar(0.6);
+      crackRingMat.opacity = 0.95;
+      crackRingLife = 1;
+    }
+
+    function updateWhipAnimation(dt, elapsedTime) {
+      if (whipAnim.active) {
+        whipAnim.progress += dt / whipAnim.duration;
+        const t = Math.min(whipAnim.progress, 1);
+
+        // 鞭柄朝目標微幅前探並甩動
+        targetHandlePos.set(
+          whipAnim.targetPos.x * 0.35 + 2.4,
+          2.0 + Math.sin(t * Math.PI) * 0.65,
+          Math.max(4.2, whipAnim.targetPos.z + 4.4)
+        );
+        currentHandlePos.lerp(targetHandlePos, 0.35);
+
+        // 讓鞭柄指向目標方向並做出揮砍俯仰角
+        const lookTarget = new THREE.Vector3(
+          whipAnim.targetPos.x,
+          whipAnim.targetPos.y + Math.cos(t * Math.PI) * 2.5,
+          whipAnim.targetPos.z
+        );
+        tmpDir.subVectors(lookTarget, currentHandlePos).normalize();
+        handleGroup.position.copy(currentHandlePos);
+        handleGroup.quaternion.setFromUnitVectors(UP_VEC, tmpDir);
+
+        const pStart = currentHandlePos.clone().addScaledVector(tmpDir, 0.48);
+
+        // 計算鞭梢終點 (0~0.25 蓄力揚起 -> 0.25~0.52 高速抽向棉花 -> 0.52~1.0 回彈)
+        const pEnd = new THREE.Vector3();
+        const windupPos = new THREE.Vector3(
+          currentHandlePos.x + 1.4,
+          currentHandlePos.y + 2.1,
+          currentHandlePos.z + 1.2
+        );
+        const restTipPos = new THREE.Vector3(
+          currentHandlePos.x - 1.2,
+          0.35,
+          currentHandlePos.z - 2.2
+        );
+
+        if (t < 0.22) {
+          const k = t / 0.22;
+          pEnd.lerpVectors(restTipPos, windupPos, k);
+        } else if (t <= 0.52) {
+          const k = (t - 0.22) / 0.30;
+          const ease = k * k * (3 - 2 * k);
+          pEnd.lerpVectors(windupPos, whipAnim.targetPos, ease);
+        } else {
+          const k = (t - 0.52) / 0.48;
+          pEnd.lerpVectors(whipAnim.targetPos, restTipPos, k);
+        }
+
+        // 在 t >= 0.50 時觸發精準擊中
+        if (t >= 0.50 && !whipAnim.hasHit) {
+          whipAnim.hasHit = true;
+          if (whipAnim.targetBush) {
+            executeBushHit(whipAnim.targetBush);
+          }
+        }
+
+        // 產生鞭身 S 型波動曲線
+        for (let i = 0; i <= WHIP_SEGMENTS; i++) {
+          const s = i / WHIP_SEGMENTS;
+          whipPoints[i].lerpVectors(pStart, pEnd, s);
+
+          const envelope = Math.sin(s * Math.PI);
+          const wavePhase = (s * 2.1 - t * 4.8) * Math.PI;
+          const waveAmp = (1 - t * 0.7) * 0.9;
+          whipPoints[i].y += envelope * (Math.sin(wavePhase) * waveAmp + (1 - Math.abs(t - 0.35)) * 0.8);
+          whipPoints[i].x += envelope * Math.cos(wavePhase) * 0.45 * (1 - t);
+        }
+
+        if (whipAnim.progress >= 1) {
+          whipAnim.active = false;
+        }
+      } else {
+        // 待機狀態：鞭柄隨著滑鼠輕微瞄準，鞭身自然垂落在草地邊緣
+        currentHandlePos.lerp(idleHandlePos, 6 * dt);
+        tmpDir.subVectors(aimWorldPos, currentHandlePos).normalize();
+        // 稍微抬高一點握持角度
+        tmpDir.y += 0.35;
+        tmpDir.normalize();
+
+        handleGroup.position.copy(currentHandlePos);
+        handleGroup.quaternion.setFromUnitVectors(UP_VEC, tmpDir);
+
+        const pStart = currentHandlePos.clone().addScaledVector(tmpDir, 0.48);
+        const idleTip = new THREE.Vector3(
+          currentHandlePos.x - 1.5 + aimWorldPos.x * 0.08,
+          0.28,
+          currentHandlePos.z - 2.6 + aimWorldPos.z * 0.08
+        );
+
+        for (let i = 0; i <= WHIP_SEGMENTS; i++) {
+          const s = i / WHIP_SEGMENTS;
+          whipPoints[i].lerpVectors(pStart, idleTip, s);
+          // 重力下垂與微風擺動
+          whipPoints[i].y -= Math.sin(s * Math.PI) * 0.55;
+          whipPoints[i].y = Math.max(0.22, whipPoints[i].y);
+          whipPoints[i].x += Math.sin(elapsedTime * 2.2 + s * 3) * 0.04 * s;
+        }
+      }
+
+      // 將計算出的曲線點套用到實體 3D 鞭節上
+      for (let i = 0; i < WHIP_SEGMENTS; i++) {
+        const pA = whipPoints[i];
+        const pB = whipPoints[i + 1];
+        const seg = lashSegments[i];
+        tmpMid.addVectors(pA, pB).multiplyScalar(0.5);
+        tmpDir.subVectors(pB, pA);
+        const len = tmpDir.length();
+        if (len > 0.0001) {
+          tmpDir.divideScalar(len);
+          seg.position.copy(tmpMid);
+          seg.scale.set(1, len * 1.08, 1);
+          seg.quaternion.setFromUnitVectors(UP_VEC, tmpDir);
+        }
+      }
+      whipTipMesh.position.copy(whipPoints[WHIP_SEGMENTS]);
+
+      // 更新擊中光環特效
+      if (crackRingLife > 0) {
+        crackRingLife = Math.max(0, crackRingLife - dt * 4.5);
+        crackRing.scale.setScalar(0.6 + (1 - crackRingLife) * 2.2);
+        crackRingMat.opacity = crackRingLife * 0.9;
+      }
+    }
+
+    // ================= 5. 3D 棉株 / 無人機 / 貨車 / 粒子 =================
+    const bushMeshes = [];
+    const droneMeshes = [];
+    const particles = [];
+
+    const stemGeo = new THREE.CylinderGeometry(0.08, 0.12, 0.7, 6);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x4e342e });
+    const leafGeo = new THREE.DodecahedronGeometry(0.45, 0);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, flatShading: true });
+    const bollGeo = new THREE.SphereGeometry(0.22, 8, 8);
+    const bollMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+    const hitboxGeo = new THREE.CylinderGeometry(0.8, 0.8, 1.5, 8);
+    const hitboxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const particleGeo = new THREE.SphereGeometry(0.11, 6, 6);
+
+    function createCottonBush(x, z, index) {
+      const group = new THREE.Group();
+      group.position.set(x, 0.15, z);
+
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.y = 0.35;
+      stem.castShadow = true;
+      group.add(stem);
+
+      const leaves = new THREE.Mesh(leafGeo, leafMat);
+      leaves.position.y = 0.75;
+      leaves.scale.set(1.2, 0.85, 1.2);
+      leaves.castShadow = true;
+      group.add(leaves);
+
+      const bollOffsets = [
+        [0.25, 0.95, 0.15], [-0.25, 0.9, -0.15],
+        [0.1, 1.1, -0.22], [-0.15, 1.05, 0.25]
+      ];
+      const bolls = [];
+      bollOffsets.forEach(([bx, by, bz]) => {
+        const boll = new THREE.Mesh(bollGeo, bollMat);
+        boll.position.set(bx, by, bz);
+        boll.castShadow = true;
+        group.add(boll);
+        bolls.push(boll);
+      });
+
+      const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
+      hitbox.position.y = 0.7;
+      hitbox.userData.bushIndex = index;
+      group.add(hitbox);
+
+      group.userData = { bounce: 0, regrow: 1, bolls };
+      scene.add(group);
+      bushMeshes.push(group);
+    }
+
+    const bushCoords = [];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        const x = (c - 2) * 1.9;
+        const z = (r - 2) * 1.9;
+        bushCoords.push({ x, z, dist: x * x + z * z });
+      }
+    }
+    bushCoords.sort((a, b) => a.dist - b.dist);
+
+    function syncVisualBushes() {
+      const targetCount = Math.min(state.upgrades.bushes, bushCoords.length);
+      while (bushMeshes.length < targetCount) {
+        const idx = bushMeshes.length;
+        createCottonBush(bushCoords[idx].x, bushCoords[idx].z, idx);
+      }
+    }
+
+    function createDrone(index) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.2, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x3498db, metalness: 0.4 })
+      );
+      body.castShadow = true;
+      group.add(body);
+
+      const rotor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.03, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x2c3e50 })
+      );
+      rotor.position.y = 0.14;
+      group.add(rotor);
+
+      group.userData = {
+        angle: index * 1.7,
+        radius: 1.5 + (index % 3) * 1.3,
+        speed: 0.9 + (index % 2) * 0.3,
+        rotor,
+        harvestTimer: Math.random()
+      };
+      scene.add(group);
+      droneMeshes.push(group);
+    }
+
+    function syncVisualDrones() {
+      const target = Math.min(state.upgrades.drones, 8);
+      while (droneMeshes.length < target) {
+        createDrone(droneMeshes.length);
+      }
+    }
+
+    const truckGroup = new THREE.Group();
+    const truckBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.9, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0xe74c3c })
+    );
+    truckBody.position.y = 0.65;
+    truckBody.castShadow = true;
+    truckGroup.add(truckBody);
+
+    const truckCab = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 0.7, 0.8),
+      new THREE.MeshStandardMaterial({ color: 0xf1c40f })
+    );
+    truckCab.position.set(0, 0.55, 1.35);
+    truckCab.castShadow = true;
+    truckGroup.add(truckCab);
+    truckGroup.position.set(-7.2, 0, -2);
+    truckGroup.visible = false;
+    scene.add(truckGroup);
+
+    function syncVisualTruck() {
+      truckGroup.visible = state.upgrades.truck > 0;
+    }
+
+    function spawnCottonParticles(pos, count = 4) {
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(particleGeo, bollMat);
+        p.position.set(pos.x, pos.y + 1.0, pos.z);
+        p.userData = {
+          vx: (Math.random() - 0.5) * 4.2,
+          vy: 3.8 + Math.random() * 2.5,
+          vz: (Math.random() - 0.5) * 4.2,
+          life: 0.7
+        };
+        scene.add(p);
+        particles.push(p);
+      }
+    }
+
+    function spawnFloatingText(worldPos, text) {
+      const v = worldPos.clone();
+      v.y += 1.4;
+      v.project(camera);
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+
+      const el = document.createElement('div');
+      el.className = 'float-text';
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 850);
+    }
+
+    // ================= 6. 點擊與瞄準互動 =================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8);
+
+    function harvestBush(bush, isManual = true) {
+      bush.userData.bounce = 1;
+      bush.userData.regrow = 0.2;
+      spawnCottonParticles(bush.position, isManual ? 6 : 2);
+
+      if (isManual) {
+        const gained = getClickPower();
+        state.cotton += gained;
+        spawnFloatingText(bush.position, `+${formatNum(gained)} ☁️`);
+        updateUI();
+      }
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      raycaster.ray.intersectPlane(aimPlane, aimWorldPos);
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hitboxes = bushMeshes.map(b => b.children[b.children.length - 1]);
+      const hits = raycaster.intersectObjects(hitboxes);
+
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.bushIndex;
+        triggerWhipStrike(bushMeshes[idx]);
+      }
+    });
+
+    // ================= 7. UI 建構與更新 =================
+    const cottonValEl = document.getElementById('cotton-val');
+    const cpsValEl = document.getElementById('cps-val');
+    const coinsValEl = document.getElementById('coins-val');
+    const priceValEl = document.getElementById('price-val');
+    const sellBtn = document.getElementById('sell-btn');
+    const upgradeListEl = document.getElementById('upgrade-list');
+    const upgButtons = {};
+
+    function buildShopUI() {
+      upgradeListEl.innerHTML = '';
+      UPGRADE_DEFS.forEach(def => {
+        const item = document.createElement('div');
+        item.className = 'upgrade-item';
+
+        const info = document.createElement('div');
+        info.className = 'upg-info';
+
+        const title = document.createElement('div');
+        title.className = 'upg-title';
+        title.innerHTML = `${def.name} <span class="upg-lvl" id="lvl-${def.id}">Lv.0</span>`;
+
+        const desc = document.createElement('div');
+        desc.className = 'upg-desc';
+        desc.id = `desc-${def.id}`;
+
+        info.appendChild(title);
+        info.appendChild(desc);
+
+        const btn = document.createElement('button');
+        btn.className = 'buy-btn';
+        btn.addEventListener('click', () => buyUpgrade(def));
+
+        item.appendChild(info);
+        item.appendChild(btn);
+        upgradeListEl.appendChild(item);
+
+        upgButtons[def.id] = {
+          btn,
+          lvl: title.querySelector(`#lvl-${def.id}`),
+          desc
+        };
+      });
+    }
+
+    function buyUpgrade(def) {
+      const cost = getUpgradeCost(def);
+      if (state.coins >= cost) {
+        state.coins -= cost;
+        state.upgrades[def.id]++;
+        syncVisualBushes();
+        syncVisualDrones();
+        syncVisualTruck();
+        updateWhipAppearance();
+        saveState();
+        updateUI();
+      }
+    }
+
+    function sellAllCotton() {
+      const sellAmount = Math.floor(state.cotton);
+      if (sellAmount <= 0) return;
+      const earned = Math.floor(sellAmount * getCottonPrice());
+      state.cotton -= sellAmount;
+      state.coins += earned;
+      updateUI();
+    }
+
+    sellBtn.addEventListener('click', sellAllCotton);
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      if (confirm('確定要清空所有進度重新開始嗎？')) {
+        localStorage.removeItem('cotton_3d_whip_save');
+        location.reload();
+      }
+    });
+
+    function updateUI() {
+      const wholeCotton = Math.floor(state.cotton);
+      const potentialCoins = Math.floor(wholeCotton * getCottonPrice());
+
+      cottonValEl.textContent = formatNum(state.cotton);
+      cpsValEl.textContent = `+${formatNum(getCottonPerSec())} / 秒`;
+      coinsValEl.textContent = formatNum(state.coins);
+      priceValEl.textContent = `單價: ${getCottonPrice()} 幣`;
+
+      sellBtn.textContent = `賣出全部棉花 (+${formatNum(potentialCoins)} 🪙)`;
+      sellBtn.disabled = wholeCotton <= 0;
+
+      UPGRADE_DEFS.forEach(def => {
+        const cost = getUpgradeCost(def);
+        const ui = upgButtons[def.id];
+        ui.lvl.textContent = `Lv.${state.upgrades[def.id]}`;
+        ui.desc.textContent = def.desc();
+        ui.btn.textContent = `${formatNum(cost)} 🪙`;
+        ui.btn.disabled = state.coins < cost;
+      });
+    }
+
+    buildShopUI();
+    syncVisualBushes();
+    syncVisualDrones();
+    syncVisualTruck();
+    updateWhipAppearance();
+    updateUI();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ================= 8. 主循環 =================
+    const clock = new THREE.Clock();
+    let autoSellTimer = 0;
+    let saveTimer = 0;
+    let uiTimer = 0;
+    let elapsedTime = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      elapsedTime += dt;
+
+      // 更新 3D 鞭子物理與動畫
+      updateWhipAnimation(dt, elapsedTime);
+
+      // 自動產量結算
+      const cps = getCottonPerSec();
+      if (cps > 0) state.cotton += cps * dt;
+
+      if (state.upgrades.truck > 0) {
+        autoSellTimer += dt;
+        if (autoSellTimer >= 2) {
+          autoSellTimer = 0;
+          if (Math.floor(state.cotton) > 0) {
+            sellAllCotton();
+            truckGroup.position.y = 0.25;
+          }
+        }
+      }
+      truckGroup.position.y += (0 - truckGroup.position.y) * 8 * dt;
+
+      bushMeshes.forEach(bush => {
+        if (bush.userData.bounce > 0) {
+          bush.userData.bounce = Math.max(0, bush.userData.bounce - dt * 5);
+          const s = 1 + Math.sin(bush.userData.bounce * Math.PI) * 0.28;
+          bush.scale.set(s, 1 / Math.sqrt(s), s);
+        } else {
+          bush.scale.set(1, 1, 1);
+        }
+
+        if (bush.userData.regrow < 1) {
+          bush.userData.regrow = Math.min(1, bush.userData.regrow + dt * 1.5);
+          bush.userData.bolls.forEach(b => b.scale.setScalar(bush.userData.regrow));
+        }
+      });
+
+      droneMeshes.forEach(drone => {
+        const d = drone.userData;
+        d.angle += d.speed * dt;
+        drone.position.set(
+          Math.cos(d.angle) * d.radius,
+          2.6 + Math.sin(d.angle * 2) * 0.25,
+          Math.sin(d.angle) * d.radius
+        );
+        d.rotor.rotation.y += 18 * dt;
+
+        d.harvestTimer += dt;
+        if (d.harvestTimer >= 1.2 && bushMeshes.length > 0) {
+          d.harvestTimer = 0;
+          const randomBush = bushMeshes[Math.floor(Math.random() * bushMeshes.length)];
+          harvestBush(randomBush, false);
+        }
+      });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.userData.life -= dt;
+        p.userData.vy -= 12 * dt;
+        p.position.x += p.userData.vx * dt;
+        p.position.y += p.userData.vy * dt;
+        p.position.z += p.userData.vz * dt;
+        p.scale.setScalar(Math.max(0.01, p.userData.life / 0.7));
+
+        if (p.userData.life <= 0) {
+          scene.remove(p);
+          particles.splice(i, 1);
+        }
+      }
+
+      uiTimer += dt;
+      if (uiTimer >= 0.15) {
+        uiTimer = 0;
+        updateUI();
+      }
+      saveTimer += dt;
+      if (saveTimer >= 5) {
+        saveTimer = 0;
+        saveState();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
