@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>3D 棉花大亨 - 長鞭採收版</title>
+  <title>3D 棉花大亨 - 究極長鞭進化版</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
     body {
@@ -37,8 +37,17 @@
       pointer-events: auto;
     }
     .stat-label { font-size: 12px; color: #666; font-weight: bold; }
-    .stat-value { font-size: 22px; font-weight: 800; color: #2c3e50; }
+    .stat-value { font-size: 21px; font-weight: 800; color: #2c3e50; }
     .stat-sub { font-size: 12px; color: #27ae60; font-weight: 600; }
+
+    #whip-badge {
+      background: linear-gradient(135deg, #2c3e50, #4ca1af);
+      color: white;
+      min-width: 170px;
+    }
+    #whip-badge .stat-label { color: rgba(255,255,255,0.8); }
+    #whip-badge .stat-value { color: #fff; font-size: 16px; margin-top: 2px; }
+    #whip-badge .stat-sub { color: #ffeaa7; }
 
     #sell-btn, #sound-btn {
       border: none;
@@ -70,7 +79,7 @@
       position: absolute;
       top: 16px;
       right: 16px;
-      width: 300px;
+      width: 305px;
       max-height: calc(100vh - 32px);
       background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(10px);
@@ -150,14 +159,21 @@
       font-weight: 800;
       font-size: 19px;
       color: #ffffff;
-      text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+      text-shadow: 0 2px 5px rgba(0,0,0,0.55);
       pointer-events: none;
       z-index: 20;
+      white-space: nowrap;
       animation: floatUp 0.85s ease-out forwards;
     }
+    .float-text.crit {
+      font-size: 25px;
+      color: #ffd700;
+      text-shadow: 0 0 10px #ff4757, 0 2px 6px rgba(0,0,0,0.8);
+    }
     @keyframes floatUp {
-      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-      100% { opacity: 0; transform: translate(-50%, -55px) scale(1.15); }
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      20% { transform: translate(-50%, -15px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -65px) scale(1.0); }
     }
 
     @media (max-width: 768px) {
@@ -184,6 +200,11 @@
       <span class="stat-value" id="coins-val">0</span>
       <span class="stat-sub" id="price-val">單價: 2 幣</span>
     </div>
+    <div class="stat-card" id="whip-badge">
+      <span class="stat-label">➰ 當前武器階級</span>
+      <span class="stat-value" id="whip-name">經典牛皮鞭</span>
+      <span class="stat-sub" id="whip-perks">單體採收</span>
+    </div>
     <button id="sell-btn">賣出全部棉花 (+0 🪙)</button>
     <button id="sound-btn">🔊 音效開</button>
   </div>
@@ -196,23 +217,80 @@
     <div id="upgrade-list"></div>
   </div>
 
-  <div id="hint">💡 點擊場上的 3D 棉花叢，揮動長鞭抽打採收棉花！</div>
+  <div id="hint">💡 升級長鞭解鎖：Lv.3 赤焰 → Lv.6 雷霆範圍橫掃 → Lv.10 虛空星辰 → Lv.15 🌈彩虹全場光鞭！</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    // ================= 1. 遊戲數據與存檔 =================
+    // ================= 1. 遊戲數據與武器階級定義 =================
     const DEFAULT_STATE = {
       cotton: 0,
       coins: 0,
       upgrades: {
-        whip: 0,     // 起始工具：採收長鞭
-        bushes: 1,   // 棉田株數
-        drones: 0,   // 自動無人機
-        seeds: 0,    // 棉花單價
-        truck: 0,    // 自動販售貨車
-        factory: 0   // 大型紡織工坊
+        whip: 0,
+        bushes: 1,
+        drones: 0,
+        seeds: 0,
+        truck: 0,
+        factory: 0
       }
     };
+
+    const WHIP_TIERS = [
+      {
+        minLvl: 0,
+        name: '經典牛皮鞭',
+        perks: '單體採收',
+        badgeGrad: 'linear-gradient(135deg, #5d4037, #8d6e63)',
+        lashColor: 0x5d321b, emissive: 0x000000, tipColor: 0xe74c3c,
+        thickness: 1.0, lightIntensity: 0, lightColor: 0xffffff,
+        aoeRadius: 0, critChance: 0, critMult: 1, shake: 0, sparkType: null
+      },
+      {
+        minLvl: 3,
+        name: '🔥 赤焰烈鞭',
+        perks: '火焰火星 | 10% 暴擊 x2',
+        badgeGrad: 'linear-gradient(135deg, #c0392b, #e67e22)',
+        lashColor: 0xd32f2f, emissive: 0x551100, tipColor: 0xffab00,
+        thickness: 1.15, lightIntensity: 1.3, lightColor: 0xff5722,
+        aoeRadius: 0, critChance: 0.10, critMult: 2, shake: 0.05, sparkType: 'fire'
+      },
+      {
+        minLvl: 6,
+        name: '⚡ 雷霆金鞭',
+        perks: '2.5m 橫掃 | 15% 暴擊 x2.5',
+        badgeGrad: 'linear-gradient(135deg, #f39c12, #00bcd4)',
+        lashColor: 0xffd700, emissive: 0x664400, tipColor: 0x00ffff,
+        thickness: 1.3, lightIntensity: 1.8, lightColor: 0x00e5ff,
+        aoeRadius: 2.6, critChance: 0.15, critMult: 2.5, shake: 0.10, sparkType: 'electric'
+      },
+      {
+        minLvl: 10,
+        name: '🌌 虛空星辰鞭',
+        perks: '4.2m 大橫掃 | 22% 暴擊 x3',
+        badgeGrad: 'linear-gradient(135deg, #6a1b9a, #e040fb)',
+        lashColor: 0x9c27b0, emissive: 0x4a0072, tipColor: 0xff80ab,
+        thickness: 1.45, lightIntensity: 2.3, lightColor: 0xe040fb,
+        aoeRadius: 4.3, critChance: 0.22, critMult: 3, shake: 0.18, sparkType: 'void'
+      },
+      {
+        minLvl: 15,
+        name: '🌈 創世彩虹光鞭',
+        perks: '全場光波橫掃 | 30% 暴擊 x4',
+        badgeGrad: 'linear-gradient(135deg, #ff0080, #ff8c00, #40e0d0)',
+        lashColor: 0xffffff, emissive: 0xffffff, tipColor: 0xffffff,
+        thickness: 1.65, lightIntensity: 3.0, lightColor: 0xffffff,
+        aoeRadius: 8.8, critChance: 0.30, critMult: 4, shake: 0.28, sparkType: 'rainbow'
+      }
+    ];
+
+    function getWhipTier() {
+      const lvl = state.upgrades.whip;
+      let current = WHIP_TIERS[0];
+      for (const tier of WHIP_TIERS) {
+        if (lvl >= tier.minLvl) current = tier;
+      }
+      return current;
+    }
 
     let state = loadState();
     let soundEnabled = true;
@@ -244,7 +322,11 @@
         name: '➰ 強化採收長鞭',
         baseCost: 10,
         scale: 1.45,
-        desc: () => `每次抽打採收 +${getClickPower()} 棉花 (Lv.5/10 進化外觀)`
+        desc: () => {
+          const nxt = WHIP_TIERS.find(t => t.minLvl > state.upgrades.whip);
+          const nxtText = nxt ? `下階 Lv.${nxt.minLvl}` : '已達神級外觀!';
+          return `單下 +${formatNum(getClickPower())} 棉花 (${nxtText})`;
+        }
       },
       {
         id: 'bushes',
@@ -294,7 +376,7 @@
     }
 
     function getClickPower() {
-      return Math.floor((1 + state.upgrades.whip * 1.5) * getBushMultiplier());
+      return Math.floor((1 + state.upgrades.whip * 1.8) * getBushMultiplier());
     }
 
     function getCottonPrice() {
@@ -317,40 +399,56 @@
       return (num / Math.pow(1000, order)).toFixed(2) + unit;
     }
 
-    // ================= 2. Web Audio 合成揮鞭音效 =================
+    // ================= 2. 進階 Web Audio 合成揮鞭音效 =================
     let audioCtx = null;
-    function playWhipCrackSound() {
+    function playWhipCrackSound(tierIdx, isCrit) {
       if (!soundEnabled) return;
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
-
         const now = audioCtx.currentTime;
-        // 短促白噪音模擬空氣抽裂聲
-        const bufferSize = audioCtx.sampleRate * 0.09;
+
+        // 1. 空氣抽裂白噪音
+        const dur = 0.08 + tierIdx * 0.02;
+        const bufferSize = Math.floor(audioCtx.sampleRate * dur);
         const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
         }
-
         const noise = audioCtx.createBufferSource();
         noise.buffer = buffer;
 
         const filter = audioCtx.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(3200, now);
-        filter.frequency.exponentialRampToValueAtTime(700, now + 0.08);
-        filter.Q.value = 1.8;
+        filter.frequency.setValueAtTime(3400 + tierIdx * 350, now);
+        filter.frequency.exponentialRampToValueAtTime(600, now + dur);
 
         const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(0.35, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.085);
+        gain.gain.setValueAtTime(0.32 + tierIdx * 0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
 
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(audioCtx.destination);
         noise.start(now);
+
+        // 2. 高階長鞭附加重低音衝擊或閃亮和弦
+        if (tierIdx >= 2 || isCrit) {
+          const osc = audioCtx.createOscillator();
+          const oscGain = audioCtx.createGain();
+          osc.type = isCrit ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(isCrit ? 620 : 180, now);
+          osc.frequency.exponentialRampToValueAtTime(isCrit ? 180 : 45, now + 0.16);
+
+          oscGain.gain.setValueAtTime(isCrit ? 0.22 : 0.25, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.005, now + 0.17);
+
+          osc.connect(oscGain);
+          oscGain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
       } catch (e) {}
     }
 
@@ -364,9 +462,11 @@
     scene.background = new THREE.Color(0x87CEEB);
     scene.fog = new THREE.Fog(0x87CEEB, 22, 55);
 
+    const baseCamPos = new THREE.Vector3(0, 10.5, 13);
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 10.5, 13);
+    camera.position.copy(baseCamPos);
     camera.lookAt(0, 0, 0);
+    let shakeIntensity = 0;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -375,7 +475,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
     const sunLight = new THREE.DirectionalLight(0xfff5e4, 0.9);
     sunLight.position.set(10, 18, 12);
     sunLight.castShadow = true;
@@ -404,19 +504,19 @@
     soil.receiveShadow = true;
     scene.add(soil);
 
-    // ================= 4. 3D 實體鞭子建構與動畫系統 =================
+    // ================= 4. 超浮誇 3D 實體長鞭系統 =================
     const WHIP_SEGMENTS = 18;
     const whipGroup = new THREE.Group();
     scene.add(whipGroup);
 
-    // 鞭柄 (握把 + 金屬環)
+    // 握把與裝飾光環
     const handleGroup = new THREE.Group();
-    const handleMat = new THREE.MeshStandardMaterial({ color: 0x4e2715, roughness: 0.6 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x4e2715, roughness: 0.5 });
     const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.95, 10), handleMat);
     handleMesh.castShadow = true;
     handleGroup.add(handleMesh);
 
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.7, roughness: 0.3 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.75, roughness: 0.25 });
     const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), brassMat);
     pommel.position.y = -0.48;
     handleGroup.add(pommel);
@@ -424,60 +524,130 @@
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.12, 10), brassMat);
     collar.position.y = 0.45;
     handleGroup.add(collar);
+
+    // 浮誇裝飾 1：旋轉光環 (Lv.6 / Lv.10 解鎖)
+    const haloMat1 = new THREE.MeshBasicMaterial({ color: 0x00ffff, side: THREE.DoubleSide });
+    const haloRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 8, 24), haloMat1);
+    haloRing1.position.y = 0.45;
+    haloRing1.visible = false;
+    handleGroup.add(haloRing1);
+
+    const haloMat2 = new THREE.MeshBasicMaterial({ color: 0xe040fb, side: THREE.DoubleSide });
+    const haloRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.02, 8, 24), haloMat2);
+    haloRing2.position.y = 0.45;
+    haloRing2.visible = false;
+    handleGroup.add(haloRing2);
+
+    // 浮誇裝飾 2：公轉浮空水晶 (Lv.15 解鎖)
+    const orbitGems = [];
+    const gemGeo = new THREE.OctahedronGeometry(0.09, 0);
+    for (let i = 0; i < 3; i++) {
+      const gemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
+      const gem = new THREE.Mesh(gemGeo, gemMat);
+      gem.visible = false;
+      handleGroup.add(gem);
+      orbitGems.push(gem);
+    }
+
     whipGroup.add(handleGroup);
 
-    // 鞭身 (多節圓柱串聯，形成流暢物理曲線)
-    const lashMat = new THREE.MeshStandardMaterial({ color: 0x5d321b, roughness: 0.55 });
+    // 鞭身每節獨立材質 (支援彩虹流水漸層特效)
     const lashSegments = [];
+    const lashMaterials = [];
     for (let i = 0; i < WHIP_SEGMENTS; i++) {
       const ratio = i / WHIP_SEGMENTS;
-      const rTop = 0.065 * (1 - ratio * 0.8) + 0.012;
-      const rBot = 0.065 * (1 - (ratio + 1 / WHIP_SEGMENTS) * 0.8) + 0.012;
+      const rTop = 0.065 * (1 - ratio * 0.8) + 0.014;
+      const rBot = 0.065 * (1 - (ratio + 1 / WHIP_SEGMENTS) * 0.8) + 0.014;
       const segGeo = new THREE.CylinderGeometry(rBot, rTop, 1, 8);
-      const seg = new THREE.Mesh(segGeo, lashMat);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x5d321b, roughness: 0.45 });
+      const seg = new THREE.Mesh(segGeo, mat);
       seg.castShadow = true;
       whipGroup.add(seg);
       lashSegments.push(seg);
+      lashMaterials.push(mat);
     }
 
-    // 鞭梢流蘇 (紅色鞭花)
+    // 鞭梢光球 + 動態點光源
     const tipMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0x330000 });
-    const whipTipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), tipMat);
+    const whipTipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), tipMat);
     whipGroup.add(whipTipMesh);
 
-    // 擊中瞬間的衝擊波光環
-    const crackRingMat = new THREE.MeshBasicMaterial({
-      color: 0xfff3b0,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0
-    });
-    const crackRing = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.38, 20), crackRingMat);
-    crackRing.rotation.x = -Math.PI / 2;
-    scene.add(crackRing);
-    let crackRingLife = 0;
+    const tipLight = new THREE.PointLight(0xffffff, 0, 7);
+    whipTipMesh.add(tipLight);
 
-    function updateWhipAppearance() {
-      const lvl = state.upgrades.whip;
-      if (lvl >= 10) {
-        lashMat.color.setHex(0xf1c40f); // 黃金長鞭
-        lashMat.emissive.setHex(0x443300);
-        tipMat.color.setHex(0x00ffff);
-        tipMat.emissive.setHex(0x0088aa);
-      } else if (lvl >= 5) {
-        lashMat.color.setHex(0xa93226); // 赤紅強化鞭
-        lashMat.emissive.setHex(0x220000);
-        tipMat.color.setHex(0xffd700);
-        tipMat.emissive.setHex(0x443300);
-      } else {
-        lashMat.color.setHex(0x5d321b); // 經典牛皮鞭
-        lashMat.emissive.setHex(0x000000);
-        tipMat.color.setHex(0xe74c3c);
-        tipMat.emissive.setHex(0x330000);
+    // 雙層衝擊波光環
+    const crackRingMat1 = new THREE.MeshBasicMaterial({ color: 0xfff3b0, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+    const crackRing1 = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.45, 24), crackRingMat1);
+    crackRing1.rotation.x = -Math.PI / 2;
+    scene.add(crackRing1);
+
+    const crackRingMat2 = new THREE.MeshBasicMaterial({ color: 0x00ffff, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+    const crackRing2 = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 28), crackRingMat2);
+    crackRing2.rotation.x = -Math.PI / 2;
+    scene.add(crackRing2);
+
+    let crackRingLife = 0;
+    let crackTargetScale = 2.5;
+
+    // 鞭子火花粒子預設材質池 (避免每幀動態配置記憶體)
+    const sparkGeo = new THREE.OctahedronGeometry(0.09, 0);
+    const sparkMatPool = {
+      fire: [new THREE.MeshBasicMaterial({ color: 0xff5722 }), new THREE.MeshBasicMaterial({ color: 0xffc107 })],
+      electric: [new THREE.MeshBasicMaterial({ color: 0x00e5ff }), new THREE.MeshBasicMaterial({ color: 0xfff59d })],
+      void: [new THREE.MeshBasicMaterial({ color: 0xe040fb }), new THREE.MeshBasicMaterial({ color: 0x7c4dff })],
+      rainbow: [0xff1744, 0xff9100, 0xffea00, 0x00e676, 0x00e5ff, 0xd500f9].map(c => new THREE.MeshBasicMaterial({ color: c }))
+    };
+    const sparkParticles = [];
+
+    function spawnWhipSpark(pos, type, count = 1) {
+      if (!type || !sparkMatPool[type]) return;
+      const mats = sparkMatPool[type];
+      for (let i = 0; i < count; i++) {
+        const m = mats[Math.floor(Math.random() * mats.length)];
+        const sp = new THREE.Mesh(sparkGeo, m);
+        sp.position.copy(pos);
+        sp.userData = {
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: (Math.random() - 0.2) * 3.0,
+          vz: (Math.random() - 0.5) * 3.5,
+          life: 0.45
+        };
+        scene.add(sp);
+        sparkParticles.push(sp);
       }
     }
 
-    // 鞭子動畫狀態
+    const whipBadgeEl = document.getElementById('whip-badge');
+    const whipNameEl = document.getElementById('whip-name');
+    const whipPerksEl = document.getElementById('whip-perks');
+
+    function updateWhipAppearance() {
+      const tier = getWhipTier();
+      const lvl = state.upgrades.whip;
+
+      whipBadgeEl.style.background = tier.badgeGrad;
+      whipNameEl.textContent = `Lv.${lvl} ${tier.name}`;
+      whipPerksEl.textContent = tier.perks;
+
+      if (lvl < 15) {
+        lashMaterials.forEach(mat => {
+          mat.color.setHex(tier.lashColor);
+          mat.emissive.setHex(tier.emissive);
+        });
+        tipMat.color.setHex(tier.tipColor);
+        tipMat.emissive.setHex(tier.tipColor);
+      }
+
+      tipLight.intensity = tier.lightIntensity;
+      tipLight.color.setHex(tier.lightColor);
+      whipTipMesh.scale.setScalar(tier.thickness);
+
+      haloRing1.visible = lvl >= 6;
+      haloRing2.visible = lvl >= 10;
+      orbitGems.forEach(g => g.visible = lvl >= 15);
+    }
+
+    // 鞭子物理動畫狀態
     const whipPoints = Array.from({ length: WHIP_SEGMENTS + 1 }, () => new THREE.Vector3());
     const UP_VEC = new THREE.Vector3(0, 1, 0);
     const tmpDir = new THREE.Vector3();
@@ -490,14 +660,13 @@
     const whipAnim = {
       active: false,
       progress: 0,
-      duration: 0.28,
+      duration: 0.27,
       hasHit: false,
       targetBush: null,
       targetPos: new THREE.Vector3()
     };
 
     function triggerWhipStrike(bush) {
-      // 如果前一次揮鞭還沒打到就連點，立刻結算前一次，確保連點不吃鍵
       if (whipAnim.active && !whipAnim.hasHit && whipAnim.targetBush) {
         executeBushHit(whipAnim.targetBush);
       }
@@ -509,22 +678,111 @@
     }
 
     function executeBushHit(bush) {
-      playWhipCrackSound();
-      harvestBush(bush, true);
+      const tier = getWhipTier();
+      const tierIdx = WHIP_TIERS.indexOf(tier);
+      const isCrit = Math.random() < tier.critChance;
 
-      // 衝擊波光環特效
-      crackRing.position.set(bush.position.x, 1.05, bush.position.z);
-      crackRing.scale.setScalar(0.6);
-      crackRingMat.opacity = 0.95;
+      playWhipCrackSound(tierIdx, isCrit);
+
+      // 主目標採收
+      const baseGain = getClickPower();
+      const finalGain = isCrit ? Math.floor(baseGain * tier.critMult) : baseGain;
+      state.cotton += finalGain;
+      harvestBushVisualOnly(bush, true);
+
+      if (isCrit) {
+        spawnFloatingText(bush.position, `💥 暴擊 +${formatNum(finalGain)} ☁️`, true);
+      } else {
+        spawnFloatingText(bush.position, `+${formatNum(finalGain)} ☁️`, false);
+      }
+
+      // 高階長鞭：範圍橫掃 (AOE Splash)
+      if (tier.aoeRadius > 0) {
+        let splashShown = 0;
+        const splashGain = Math.max(1, Math.floor(finalGain * 0.45));
+        bushMeshes.forEach(other => {
+          if (other === bush) return;
+          const dist = other.position.distanceTo(bush.position);
+          if (dist <= tier.aoeRadius) {
+            state.cotton += splashGain;
+            harvestBushVisualOnly(other, false);
+            spawnWhipSpark(other.position.clone().setY(1.0), tier.sparkType, 2);
+            if (splashShown < 5) {
+              splashShown++;
+              spawnFloatingText(other.position, `+${formatNum(splashGain)}`, false);
+            }
+          }
+        });
+      }
+
+      // 爆裂火花與光環特效
+      if (tier.sparkType) {
+        spawnWhipSpark(bush.position.clone().setY(1.1), tier.sparkType, isCrit ? 14 : 8);
+      }
+
+      crackRing1.position.set(bush.position.x, 1.0, bush.position.z);
+      crackRing1.scale.setScalar(0.6);
+      crackRingMat1.color.setHex(isCrit ? 0xffd700 : (tierIdx === 0 ? 0xfff3b0 : tier.lightColor));
+      crackRingMat1.opacity = 0.95;
+
+      if (tier.aoeRadius > 0) {
+        crackRing2.position.set(bush.position.x, 0.98, bush.position.z);
+        crackRing2.scale.setScalar(0.6);
+        crackRingMat2.color.setHex(tier.tipColor);
+        crackRingMat2.opacity = 0.85;
+        crackTargetScale = tier.aoeRadius * 1.9;
+      } else {
+        crackRingMat2.opacity = 0;
+        crackTargetScale = 2.6;
+      }
       crackRingLife = 1;
+
+      // 螢幕微震
+      if (tier.shake > 0 || isCrit) {
+        shakeIntensity = Math.max(shakeIntensity, tier.shake + (isCrit ? 0.14 : 0));
+      }
+
+      updateUI();
     }
 
     function updateWhipAnimation(dt, elapsedTime) {
+      const tier = getWhipTier();
+      const lvl = state.upgrades.whip;
+
+      // 彩虹神級長鞭流動漸層 + 浮誇裝飾旋轉
+      if (lvl >= 15) {
+        lashMaterials.forEach((mat, idx) => {
+          const hue = (elapsedTime * 1.4 - idx * 0.055) % 1;
+          mat.color.setHSL(hue < 0 ? hue + 1 : hue, 1.0, 0.55);
+          mat.emissive.setHSL(hue < 0 ? hue + 1 : hue, 1.0, 0.35);
+        });
+        const tipHue = (elapsedTime * 2) % 1;
+        tipMat.color.setHSL(tipHue, 1, 0.65);
+        tipMat.emissive.setHSL(tipHue, 1, 0.5);
+        tipLight.color.setHSL(tipHue, 1, 0.6);
+
+        orbitGems.forEach((gem, i) => {
+          const a = elapsedTime * 4 + (i * Math.PI * 2) / 3;
+          gem.position.set(Math.cos(a) * 0.42, 0.45 + Math.sin(a * 2) * 0.1, Math.sin(a) * 0.42);
+          gem.rotation.y += 5 * dt;
+          gem.material.color.setHSL((elapsedTime + i * 0.33) % 1, 1, 0.65);
+          gem.material.emissive.setHSL((elapsedTime + i * 0.33) % 1, 1, 0.4);
+        });
+      }
+
+      if (haloRing1.visible) {
+        haloRing1.rotation.x = Math.PI / 2 + Math.sin(elapsedTime * 3) * 0.4;
+        haloRing1.rotation.z += 3.5 * dt;
+      }
+      if (haloRing2.visible) {
+        haloRing2.rotation.y += 4.5 * dt;
+        haloRing2.rotation.x = Math.cos(elapsedTime * 2.5) * 0.7;
+      }
+
       if (whipAnim.active) {
         whipAnim.progress += dt / whipAnim.duration;
         const t = Math.min(whipAnim.progress, 1);
 
-        // 鞭柄朝目標微幅前探並甩動
         targetHandlePos.set(
           whipAnim.targetPos.x * 0.35 + 2.4,
           2.0 + Math.sin(t * Math.PI) * 0.65,
@@ -532,7 +790,6 @@
         );
         currentHandlePos.lerp(targetHandlePos, 0.35);
 
-        // 讓鞭柄指向目標方向並做出揮砍俯仰角
         const lookTarget = new THREE.Vector3(
           whipAnim.targetPos.x,
           whipAnim.targetPos.y + Math.cos(t * Math.PI) * 2.5,
@@ -543,45 +800,27 @@
         handleGroup.quaternion.setFromUnitVectors(UP_VEC, tmpDir);
 
         const pStart = currentHandlePos.clone().addScaledVector(tmpDir, 0.48);
-
-        // 計算鞭梢終點 (0~0.25 蓄力揚起 -> 0.25~0.52 高速抽向棉花 -> 0.52~1.0 回彈)
         const pEnd = new THREE.Vector3();
-        const windupPos = new THREE.Vector3(
-          currentHandlePos.x + 1.4,
-          currentHandlePos.y + 2.1,
-          currentHandlePos.z + 1.2
-        );
-        const restTipPos = new THREE.Vector3(
-          currentHandlePos.x - 1.2,
-          0.35,
-          currentHandlePos.z - 2.2
-        );
+        const windupPos = new THREE.Vector3(currentHandlePos.x + 1.4, currentHandlePos.y + 2.1, currentHandlePos.z + 1.2);
+        const restTipPos = new THREE.Vector3(currentHandlePos.x - 1.2, 0.35, currentHandlePos.z - 2.2);
 
         if (t < 0.22) {
-          const k = t / 0.22;
-          pEnd.lerpVectors(restTipPos, windupPos, k);
+          pEnd.lerpVectors(restTipPos, windupPos, t / 0.22);
         } else if (t <= 0.52) {
           const k = (t - 0.22) / 0.30;
-          const ease = k * k * (3 - 2 * k);
-          pEnd.lerpVectors(windupPos, whipAnim.targetPos, ease);
+          pEnd.lerpVectors(windupPos, whipAnim.targetPos, k * k * (3 - 2 * k));
         } else {
-          const k = (t - 0.52) / 0.48;
-          pEnd.lerpVectors(whipAnim.targetPos, restTipPos, k);
+          pEnd.lerpVectors(whipAnim.targetPos, restTipPos, (t - 0.52) / 0.48);
         }
 
-        // 在 t >= 0.50 時觸發精準擊中
         if (t >= 0.50 && !whipAnim.hasHit) {
           whipAnim.hasHit = true;
-          if (whipAnim.targetBush) {
-            executeBushHit(whipAnim.targetBush);
-          }
+          if (whipAnim.targetBush) executeBushHit(whipAnim.targetBush);
         }
 
-        // 產生鞭身 S 型波動曲線
         for (let i = 0; i <= WHIP_SEGMENTS; i++) {
           const s = i / WHIP_SEGMENTS;
           whipPoints[i].lerpVectors(pStart, pEnd, s);
-
           const envelope = Math.sin(s * Math.PI);
           const wavePhase = (s * 2.1 - t * 4.8) * Math.PI;
           const waveAmp = (1 - t * 0.7) * 0.9;
@@ -589,14 +828,15 @@
           whipPoints[i].x += envelope * Math.cos(wavePhase) * 0.45 * (1 - t);
         }
 
-        if (whipAnim.progress >= 1) {
-          whipAnim.active = false;
+        // 揮舞途中鞭梢持續噴發炫光粒子
+        if (tier.sparkType && Math.random() < 0.75) {
+          spawnWhipSpark(whipPoints[WHIP_SEGMENTS], tier.sparkType, 1);
         }
+
+        if (whipAnim.progress >= 1) whipAnim.active = false;
       } else {
-        // 待機狀態：鞭柄隨著滑鼠輕微瞄準，鞭身自然垂落在草地邊緣
         currentHandlePos.lerp(idleHandlePos, 6 * dt);
         tmpDir.subVectors(aimWorldPos, currentHandlePos).normalize();
-        // 稍微抬高一點握持角度
         tmpDir.y += 0.35;
         tmpDir.normalize();
 
@@ -613,14 +853,13 @@
         for (let i = 0; i <= WHIP_SEGMENTS; i++) {
           const s = i / WHIP_SEGMENTS;
           whipPoints[i].lerpVectors(pStart, idleTip, s);
-          // 重力下垂與微風擺動
           whipPoints[i].y -= Math.sin(s * Math.PI) * 0.55;
           whipPoints[i].y = Math.max(0.22, whipPoints[i].y);
           whipPoints[i].x += Math.sin(elapsedTime * 2.2 + s * 3) * 0.04 * s;
         }
       }
 
-      // 將計算出的曲線點套用到實體 3D 鞭節上
+      // 更新 3D 鞭節縮放與粗細
       for (let i = 0; i < WHIP_SEGMENTS; i++) {
         const pA = whipPoints[i];
         const pB = whipPoints[i + 1];
@@ -631,17 +870,22 @@
         if (len > 0.0001) {
           tmpDir.divideScalar(len);
           seg.position.copy(tmpMid);
-          seg.scale.set(1, len * 1.08, 1);
+          seg.scale.set(tier.thickness, len * 1.08, tier.thickness);
           seg.quaternion.setFromUnitVectors(UP_VEC, tmpDir);
         }
       }
       whipTipMesh.position.copy(whipPoints[WHIP_SEGMENTS]);
 
-      // 更新擊中光環特效
+      // 更新衝擊波光環
       if (crackRingLife > 0) {
-        crackRingLife = Math.max(0, crackRingLife - dt * 4.5);
-        crackRing.scale.setScalar(0.6 + (1 - crackRingLife) * 2.2);
-        crackRingMat.opacity = crackRingLife * 0.9;
+        crackRingLife = Math.max(0, crackRingLife - dt * 4.2);
+        const prog = 1 - crackRingLife;
+        crackRing1.scale.setScalar(0.6 + prog * crackTargetScale);
+        crackRingMat1.opacity = crackRingLife * 0.95;
+        if (crackRingMat2.opacity > 0) {
+          crackRing2.scale.setScalar(0.6 + prog * crackTargetScale * 1.35);
+          crackRingMat2.opacity = crackRingLife * 0.8;
+        }
       }
     }
 
@@ -789,7 +1033,7 @@
       }
     }
 
-    function spawnFloatingText(worldPos, text) {
+    function spawnFloatingText(worldPos, text, isCrit = false) {
       const v = worldPos.clone();
       v.y += 1.4;
       v.project(camera);
@@ -797,7 +1041,7 @@
       const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
 
       const el = document.createElement('div');
-      el.className = 'float-text';
+      el.className = isCrit ? 'float-text crit' : 'float-text';
       el.textContent = text;
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
@@ -805,23 +1049,16 @@
       setTimeout(() => el.remove(), 850);
     }
 
+    function harvestBushVisualOnly(bush, bigBurst = true) {
+      bush.userData.bounce = 1;
+      bush.userData.regrow = 0.2;
+      spawnCottonParticles(bush.position, bigBurst ? 6 : 2);
+    }
+
     // ================= 6. 點擊與瞄準互動 =================
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8);
-
-    function harvestBush(bush, isManual = true) {
-      bush.userData.bounce = 1;
-      bush.userData.regrow = 0.2;
-      spawnCottonParticles(bush.position, isManual ? 6 : 2);
-
-      if (isManual) {
-        const gained = getClickPower();
-        state.cotton += gained;
-        spawnFloatingText(bush.position, `+${formatNum(gained)} ☁️`);
-        updateUI();
-      }
-    }
 
     renderer.domElement.addEventListener('pointermove', (e) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -970,10 +1207,20 @@
       const dt = Math.min(clock.getDelta(), 0.1);
       elapsedTime += dt;
 
-      // 更新 3D 鞭子物理與動畫
+      // 攝影機震動效果
+      if (shakeIntensity > 0) {
+        camera.position.set(
+          baseCamPos.x + (Math.random() - 0.5) * shakeIntensity,
+          baseCamPos.y + (Math.random() - 0.5) * shakeIntensity,
+          baseCamPos.z
+        );
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 2.2);
+      } else {
+        camera.position.copy(baseCamPos);
+      }
+
       updateWhipAnimation(dt, elapsedTime);
 
-      // 自動產量結算
       const cps = getCottonPerSec();
       if (cps > 0) state.cotton += cps * dt;
 
@@ -1018,10 +1265,11 @@
         if (d.harvestTimer >= 1.2 && bushMeshes.length > 0) {
           d.harvestTimer = 0;
           const randomBush = bushMeshes[Math.floor(Math.random() * bushMeshes.length)];
-          harvestBush(randomBush, false);
+          harvestBushVisualOnly(randomBush, false);
         }
       });
 
+      // 棉花粒子物理
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.userData.life -= dt;
@@ -1030,10 +1278,25 @@
         p.position.y += p.userData.vy * dt;
         p.position.z += p.userData.vz * dt;
         p.scale.setScalar(Math.max(0.01, p.userData.life / 0.7));
-
         if (p.userData.life <= 0) {
           scene.remove(p);
           particles.splice(i, 1);
+        }
+      }
+
+      // 鞭子火花粒子物理
+      for (let i = sparkParticles.length - 1; i >= 0; i--) {
+        const sp = sparkParticles[i];
+        sp.userData.life -= dt;
+        sp.position.x += sp.userData.vx * dt;
+        sp.position.y += sp.userData.vy * dt;
+        sp.position.z += sp.userData.vz * dt;
+        sp.rotation.x += 8 * dt;
+        sp.rotation.y += 8 * dt;
+        sp.scale.setScalar(Math.max(0.01, sp.userData.life / 0.45));
+        if (sp.userData.life <= 0) {
+          scene.remove(sp);
+          sparkParticles.splice(i, 1);
         }
       }
 
